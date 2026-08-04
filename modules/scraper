@@ -1,0 +1,152 @@
+from modules.config import MAX_PAGES
+def make_absolute_url(href):
+    if not href:
+        return None
+
+    if href.startswith("/"):
+        return "https://www.unegui.mn" + href
+
+    return href
+def collect_links_from_current_page(page, category_type):
+    found = []
+
+    for link in page.locator("a").all():
+        try:
+            href = link.get_attribute("href")
+
+            if not href or "/adv/" not in href:
+                continue
+
+            href = make_absolute_url(href)
+
+            try:
+                title = link.inner_text().strip()
+            except Exception:
+                title = ""
+
+            found.append({
+                "type": category_type,
+                "title": title,
+                "link": href
+            })
+
+        except Exception:
+            continue
+
+    unique = []
+    seen = set()
+
+    for item in found:
+        if item["link"] in seen:
+            continue
+
+        seen.add(item["link"])
+        unique.append(item)
+
+    return unique
+def find_next_page_link(page):
+    selectors = [
+        "a[rel='next']",
+        "a:has-text('Дараах')",
+        "a:has-text('Дараагийн')",
+        ".pagination a.next",
+        ".pagination-next a",
+        "[class*='pagination'] a"
+    ]
+
+    for selector in selectors:
+        locator = page.locator(selector)
+
+        if locator.count() == 0:
+            continue
+
+        for index in range(locator.count()):
+            try:
+                link = locator.nth(index)
+                href = link.get_attribute("href")
+                text = link.inner_text().strip().lower()
+
+                if not href:
+                    continue
+
+                if (
+                    "дараа" in text
+                    or "next" in text
+                    or link.get_attribute("rel") == "next"
+                ):
+                    return make_absolute_url(href)
+
+            except Exception:
+                continue
+
+    return None
+
+
+
+def collect_category_pages(page, category):
+    print("")
+    print("=" * 65)
+    print(category["type"])
+    print("=" * 65)
+
+    all_found = []
+    seen_links = set()
+    current_url = category["url"]
+
+    for page_number in range(1, MAX_PAGES + 1):
+        print("")
+        print(f"📄 {page_number}-р хуудас уншиж байна...")
+        print(current_url)
+
+        try:
+            page.goto(
+                current_url,
+                wait_until="domcontentloaded",
+                timeout=60000
+            )
+
+            page.wait_for_timeout(5000)
+
+        except Exception as error:
+            print(f"❌ Хуудас нээхэд алдаа гарлаа: {error}")
+            break
+
+        page_listings = collect_links_from_current_page(
+            page,
+            category["type"]
+        )
+
+        new_count = 0
+
+        for item in page_listings:
+            if item["link"] in seen_links:
+                continue
+
+            seen_links.add(item["link"])
+            all_found.append(item)
+            new_count += 1
+
+        print(f"✅ Энэ хуудаснаас шинэ зар: {new_count}")
+        print(f"📦 Нийт цугларсан зар: {len(all_found)}")
+
+        next_url = find_next_page_link(page)
+
+        if not next_url:
+            print("⚠️ Дараагийн хуудасны линк олдсонгүй.")
+            break
+
+        if next_url == current_url:
+            print("⚠️ Дараагийн хуудас өмнөхтэй ижил байна.")
+            break
+
+        current_url = next_url
+
+        page.wait_for_timeout(2000)
+
+    print("")
+    print(
+        f"✅ {category['type']} ангиллаас нийт "
+        f"{len(all_found)} зар цуглууллаа."
+    )
+
+    return all_found
