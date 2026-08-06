@@ -40,6 +40,22 @@ def create_database():
             """
         )
 
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS phone_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                phone TEXT NOT NULL,
+                listing_link TEXT NOT NULL,
+                district TEXT,
+                khoroo INTEGER,
+                title TEXT,
+                first_seen TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                last_seen TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(phone, listing_link)
+            )
+            """
+        )
+
         connection.commit()
 
 
@@ -106,7 +122,36 @@ def save_listing_to_database(data):
             )
         )
 
+        phone = data.get("phone", "").strip()
+
+        if phone:
+            cursor.execute(
+                """
+                INSERT INTO phone_history (
+                    phone,
+                    listing_link,
+                    district,
+                    khoroo,
+                    title
+                )
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(phone, listing_link) DO UPDATE SET
+                    district = excluded.district,
+                    khoroo = excluded.khoroo,
+                    title = excluded.title,
+                    last_seen = CURRENT_TIMESTAMP
+                """,
+                (
+                    phone,
+                    data["link"],
+                    data["district"],
+                    data["khoroo"],
+                    data["title"],
+                )
+            )
+
         connection.commit()
+
 
 def listing_exists(link):
     with get_connection() as connection:
@@ -123,5 +168,7 @@ def listing_exists(link):
         )
 
         return cursor.fetchone() is not None
+
+
 if __name__ == "__main__":
     create_database()

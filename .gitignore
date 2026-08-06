@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Virtual Environment
+.venv/
+
+# Database
+data/*.db
+
+# Excel Output
+output/*.xlsx
+
+# Logs
+logs/
+
+# Chrome Profiles
+chrome-profile/
+browser_profile/
+
+# VS Code
+.vscode/
+
+# Windows
+Thumbs.db
